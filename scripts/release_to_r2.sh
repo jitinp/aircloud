@@ -281,7 +281,7 @@ echo "Packing npm agent..."
   cd "${ROOT_DIR}/agent-npm"
   npm_config_cache="${ROOT_DIR}/agent-npm/.npm-cache" npm pack >/dev/null
 )
-npm_tgz="$(ls -1t "${ROOT_DIR}/agent-npm"/magpie-agent-*.tgz | head -n 1)"
+npm_tgz="$(ls -1t "${ROOT_DIR}/agent-npm"/aircloud-agent-*.tgz "${ROOT_DIR}/agent-npm"/magpie-agent-*.tgz 2>/dev/null | head -n 1)"
 cp "$npm_tgz" "${dist_dir}/npm/"
 
 echo "Uploading artifacts to R2 bucket ${R2_BUCKET}..."
@@ -305,6 +305,6 @@ Public URLs:
 
 Install command (provider):
   npm i -g ${PUBLIC_BASE_URL%/}/releases/${RELEASE_VERSION}/npm/$(basename "$npm_tgz")
-  magpie-agent install
-  magpie-agent start
+  aircloud-agent install
+  aircloud-agent start
 EOF

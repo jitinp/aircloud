@@ -1,6 +1,6 @@
-# `@magpie/agent`
+# `@aircloud/agent`
 
-Distributable provider-side installer/launcher for Magpie on macOS.
+Distributable provider-side installer/launcher for Aircloud on macOS.
 
 ## What it does
 
@@ -17,17 +17,17 @@ Status:
 ## Commands
 
 ```bash
-magpie-agent install [options]
-magpie-agent start
-magpie-agent stop
-magpie-agent status
+aircloud-agent install [options]
+aircloud-agent start
+aircloud-agent stop
+aircloud-agent status
 ```
 
 If package defaults are stamped during release, users only run:
 
 ```bash
-magpie-agent install
-magpie-agent start
+aircloud-agent install
+aircloud-agent start
 ```
 
 ## Production install (recommended)
@@ -35,19 +35,19 @@ magpie-agent start
 Use prebuilt binary URLs and a VM manifest URL:
 
 ```bash
-magpie-agent install \
+aircloud-agent install \
   --vm-manager-url https://YOUR-CDN/DCNVMManager-darwin-arm64 \
   --agent-ui-url https://YOUR-CDN/dcn-agent-ui-darwin-arm64 \
   --manifest-url https://YOUR-CDN/vm-assets-manifest.json \
   --assets-version alpine-3.23.3-aarch64-v1 \
-  --coordinator-api-url https://coordinator.magpie.run \
-  --coordinator-ws-url wss://coordinator.magpie.run/ws/node
+  --coordinator-api-url https://coordinator.aircloud.run \
+  --coordinator-ws-url wss://coordinator.aircloud.run/ws/node
 ```
 
 Then:
 
 ```bash
-magpie-agent start
+aircloud-agent start
 ```
 
 Open the printed local URL and complete:
@@ -65,7 +65,7 @@ See rollout requirements and production checklist:
 If URLs are not provided, `install` falls back to local source build from this repo:
 
 ```bash
-magpie-agent install --dev-root /Users/jitinpillai/Projects/Eons/Network
+aircloud-agent install --dev-root /Users/jitinpillai/Projects/Eons/Network
 ```
 
 This mode builds local binaries and prepares local VM assets.
@@ -73,13 +73,13 @@ This mode builds local binaries and prepares local VM assets.
 For sandboxed/local testing, you can override the install directory:
 
 ```bash
-MAGPIE_HOME=/tmp/magpie-agent-home magpie-agent install --dev-root /path/to/repo
-MAGPIE_HOME=/tmp/magpie-agent-home magpie-agent start
+AIRCLOUD_HOME=/tmp/aircloud-agent-home aircloud-agent install --dev-root /path/to/repo
+AIRCLOUD_HOME=/tmp/aircloud-agent-home aircloud-agent start
 ```
 
 ## Files created
 
-Under `~/.magpie-agent/`:
+Under `~/.aircloud-agent/` by default:
 
 - `config.json` (local agent config)
 - `bin/` (installed binaries)

@@ -205,7 +205,7 @@ func (s *CoordinatorServer) handleAuthVerify(w http.ResponseWriter, r *http.Requ
 	}
 
 	http.SetCookie(w, &http.Cookie{
-		Name:     "magpie_requester_token",
+		Name:     "aircloud_requester_token",
 		Value:    issuedToken,
 		Path:     "/",
 		HttpOnly: true,
@@ -664,7 +664,11 @@ func (s *CoordinatorServer) authenticatedRequesterAddress(w http.ResponseWriter,
 		}
 	}
 
-	if cookie, err := r.Cookie("magpie_requester_token"); err == nil && cookie != nil && cookie.Value != "" {
+	cookie, err := r.Cookie("aircloud_requester_token")
+	if (err != nil || cookie == nil || cookie.Value == "") && err == http.ErrNoCookie {
+		cookie, err = r.Cookie("magpie_requester_token")
+	}
+	if err == nil && cookie != nil && cookie.Value != "" {
 		if s.sqlStore != nil {
 			if address, ok, dbErr := s.sqlStore.ValidateSessionToken(cookie.Value, time.Now().UTC()); dbErr != nil {
 				log.Printf("sqlite validate cookie session failed: %v", dbErr)

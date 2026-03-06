@@ -7,7 +7,7 @@ const dashboardHTML = `<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Magpie Agent</title>
+  <title>Aircloud Mac Agent</title>
   <style>
     @import url("https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap");
 
@@ -275,8 +275,8 @@ const dashboardHTML = `<!doctype html>
   <div class="app">
     <div class="header">
       <div>
-        <h1>Magpie Agent</h1>
-        <p>Provider workflow: Login -> Capacity -> Connect -> Monitor</p>
+        <h1>Aircloud Mac Agent</h1>
+        <p>This page belongs to a provider Mac. Log in, set shared capacity, connect to the Aircloud coordinator, and monitor local usage.</p>
       </div>
     </div>
 
@@ -612,8 +612,8 @@ const dashboardHTML = `<!doctype html>
         providerAddress = verify.address || address;
         revealToken = false;
 
-        localStorage.setItem("magpie_provider_token", providerToken);
-        localStorage.setItem("magpie_provider_address", providerAddress);
+        localStorage.setItem("aircloud_provider_token", providerToken);
+        localStorage.setItem("aircloud_provider_address", providerAddress);
 
         $("providerAddress").value = providerAddress;
         $("providerTokenTtl").value = String(verify.expires_in || "");
@@ -659,6 +659,8 @@ const dashboardHTML = `<!doctype html>
       providerToken = "";
       providerAddress = "";
       revealToken = false;
+      localStorage.removeItem("aircloud_provider_token");
+      localStorage.removeItem("aircloud_provider_address");
       localStorage.removeItem("magpie_provider_token");
       localStorage.removeItem("magpie_provider_address");
       $("providerAddress").value = "";
@@ -782,14 +784,16 @@ const dashboardHTML = `<!doctype html>
       $("coordinatorApiUrl").value = deriveAPIFromWS($("coordinatorWsUrl").value.trim());
     });
 
-    const savedToken = localStorage.getItem("magpie_provider_token") || "";
-    const savedAddr = localStorage.getItem("magpie_provider_address") || "";
+    const savedToken = localStorage.getItem("aircloud_provider_token") || localStorage.getItem("magpie_provider_token") || "";
+    const savedAddr = localStorage.getItem("aircloud_provider_address") || localStorage.getItem("magpie_provider_address") || "";
     if (savedToken && !savedToken.startsWith("eyJ")) {
       providerToken = savedToken;
       providerAddress = savedAddr;
       $("providerAddress").value = savedAddr;
       setStatus("loginStatus", "Using saved provider session.");
     } else if (savedToken) {
+      localStorage.removeItem("aircloud_provider_token");
+      localStorage.removeItem("aircloud_provider_address");
       localStorage.removeItem("magpie_provider_token");
       localStorage.removeItem("magpie_provider_address");
       setStatus("loginStatus", "Legacy token removed. Login again.", true);

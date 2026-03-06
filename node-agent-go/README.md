@@ -1,6 +1,6 @@
 # node-agent-go
 
-Go node agent for DCN provider machines.
+Go Mac agent for Aircloud provider machines.
 
 ## Run Agent
 
@@ -9,9 +9,9 @@ cd node-agent-go
 go run ./cmd/dcn-node-agent --config ./node-agent.yaml
 ```
 
-## Agent UI (Provider Config)
+## Mac Agent UI
 
-This UI is intentionally separate from the coordinator.
+This UI is intentionally separate from the coordinator. The coordinator is the central server. This UI runs locally on each provider Mac.
 
 ```bash
 cd node-agent-go

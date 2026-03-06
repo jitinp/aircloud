@@ -35,8 +35,8 @@ async function main() {
     const runArgs = parseRunArgs(args.slice(1));
     const daemon = await startManagedDaemon();
     const socketPath = daemon.socketPath;
-    const vmID = `magpie-${crypto.randomUUID()}`;
-    const reqIDPrefix = `magpie-${Date.now()}`;
+    const vmID = `aircloud-${crypto.randomUUID()}`;
+    const reqIDPrefix = `aircloud-${Date.now()}`;
     try {
       await callSocket(socketPath, {
         action: "create_vm",
@@ -82,12 +82,12 @@ async function main() {
 }
 
 function printUsage() {
-  console.log(`magpie run [options] <command>
+  console.log(`aircloud run [options] <command>
 
 Examples:
-  magpie run 'echo hello'
-  magpie run -w workspace_1 'echo hello > test.txt'
-  magpie run -w workspace_1 'cat test.txt'
+  aircloud run 'echo hello'
+  aircloud run -w workspace_1 'echo hello > test.txt'
+  aircloud run -w workspace_1 'cat test.txt'
 
 Options:
   -w, --workspace <name>       Reusable encrypted workspace (TTL 10m)
@@ -99,9 +99,9 @@ Options:
 
 function parseRunArgs(args) {
   let workspace = "";
-  let maxDurationSeconds = Number(process.env.MAGPIE_MAX_DURATION_SECONDS || "60");
-  let cpuCores = Number(process.env.MAGPIE_CPU_CORES || "1");
-  let memoryMB = Number(process.env.MAGPIE_MEMORY_MB || "512");
+  let maxDurationSeconds = Number(process.env.AIRCLOUD_MAX_DURATION_SECONDS || process.env.MAGPIE_MAX_DURATION_SECONDS || "60");
+  let cpuCores = Number(process.env.AIRCLOUD_CPU_CORES || process.env.MAGPIE_CPU_CORES || "1");
+  let memoryMB = Number(process.env.AIRCLOUD_MEMORY_MB || process.env.MAGPIE_MEMORY_MB || "512");
   const commandParts = [];
 
   for (let i = 0; i < args.length; i++) {
@@ -131,7 +131,7 @@ function parseRunArgs(args) {
 
   const userCommand = commandParts.join(" ").trim();
   if (!userCommand) {
-    throw new Error("missing command. usage: magpie run 'echo hello'");
+    throw new Error("missing command. usage: aircloud run 'echo hello'");
   }
   if (!Number.isFinite(maxDurationSeconds) || maxDurationSeconds <= 0) {
     throw new Error("--max-duration must be > 0");

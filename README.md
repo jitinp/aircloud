@@ -1,33 +1,52 @@
-# Decentralized Compute Network (Mac MVP Scaffold)
+# Aircloud
 
-This repository contains a practical MVP scaffold for a decentralized compute network focused on Mac providers.
+Aircloud is a Mac-first distributed compute marketplace. This repo contains the current MVP scaffold for the control plane, the provider-side Mac agent, and the VM runtime.
 
-## Components
+## What Is What
 
-- `coordinator-go`: Go coordinator server (REST + node WebSocket + in-memory scheduler).
-- `vm-manager-swift`: Swift daemon wrapping a local VM/job lifecycle API over Unix socket.
-- `node-agent-go`: Go node agent that registers with coordinator, sends heartbeats, receives jobs, and calls Swift daemon.
-- `agent-npm`: distributable provider package (`magpie-agent`) to install/start local provider services.
-- `coordinator-ts`: TypeScript coordinator with in-memory node registry, FIFO job queue, REST API, and node WebSocket channel.
-- `sdk-ts`: TypeScript SDK + CLI for requesters.
+- `coordinator-go`
+  Aircloud coordinator. This is the central server. It handles requester auth, job submission, node heartbeats, scheduling, capacity view, and usage tracking.
+- `agent-npm`
+  Aircloud Mac agent package. This is what a provider installs on their Mac. It downloads the local runtime, starts the provider UI, and manages the local services.
+- `node-agent-go`
+  Provider-side job agent. It connects the Mac to the coordinator over WebSocket, receives jobs, and forwards execution requests to the VM manager.
+- `vm-manager-swift`
+  Local Mac VM runtime. It wraps Apple `Virtualization.framework` and starts short-lived Linux VMs for jobs.
+- `sdk-ts`
+  Requester SDK and CLI for submitting jobs to the coordinator.
+- `coordinator-ts`
+  Older TypeScript coordinator reference. Server-side work should target `coordinator-go`.
 
-## Provider Package (Distributable)
+## Coordinator Vs Mac Agent
 
-Provider-side install/start can be done with the npm package in [`agent-npm`](/Users/jitinpillai/Projects/Eons/Network/agent-npm):
+The split is simple:
+
+- Coordinator
+  One central Aircloud service on the internet. Requesters talk to this. Mac providers also register and heartbeat into this.
+- Mac agent
+  Runs on each provider Mac. It exposes a local provider UI, lets the Mac owner set CPU and RAM limits, connects to the coordinator, and executes assigned jobs in local VMs.
+
+If you are operating Aircloud, deploy the coordinator.
+
+If you are contributing compute from a Mac, install the Mac agent.
+
+## Mac Agent Package
+
+Provider-side install/start uses the npm package in [`agent-npm`](/Users/jitinpillai/Projects/Eons/Network/agent-npm):
 
 ```bash
 cd /Users/jitinpillai/Projects/Eons/Network/agent-npm
 npm pack
-npm i -g ./magpie-agent-0.1.0.tgz
+npm i -g ./aircloud-agent-0.1.0.tgz
 
 # Dev fallback (build from local source + prepare local assets)
-magpie-agent install --dev-root /Users/jitinpillai/Projects/Eons/Network
+aircloud-agent install --dev-root /Users/jitinpillai/Projects/Eons/Network
 
 # Start VM manager + provider UI
-magpie-agent start
+aircloud-agent start
 ```
 
-Then open the printed local URL (default `http://127.0.0.1:7071/`), login with wallet, set capacity, and click Connect.
+Then open the printed local URL (default `http://127.0.0.1:7071/`), log in with wallet, set capacity, and click Connect.
 
 ## Quickstart
 
@@ -76,14 +95,14 @@ Terminal 2 (control):
 - `./scripts/vm_socket_ctl.sh status --vm-id test-vm`
 - `./scripts/vm_socket_ctl.sh destroy --vm-id test-vm`
 
-## Magpie CLI Test (single command flow)
+## Local VM Test CLI (single command flow)
 
 This runs with no manual socket flags and no separate daemon command.
 
 - `cd /Users/jitinpillai/Projects/Eons/Network`
-- `./magpie run 'echo hello'`
-- `./magpie run -w workspace_1 'echo hello > test.txt'`
-- `./magpie run -w workspace_1 'cat test.txt'`
+- `./aircloud run 'echo hello'`
+- `./aircloud run -w workspace_1 'echo hello > test.txt'`
+- `./aircloud run -w workspace_1 'cat test.txt'`
 
 ## Direct VM Test Without CDN (local only)
 

@@ -10,7 +10,7 @@ const docsHTML = `<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Magpie API Docs</title>
+  <title>Aircloud API Docs</title>
   <style>
     :root {
       --bg: #0a1122;
@@ -79,8 +79,8 @@ const docsHTML = `<!doctype html>
 </head>
 <body>
   <div class="wrap">
-    <h1>Magpie API Docs</h1>
-    <p>Coordinator APIs for requester auth, jobs, and provider nodes.</p>
+    <h1>Aircloud API Docs</h1>
+    <p>Central coordinator APIs for requester auth, jobs, usage, and connected Mac provider nodes.</p>
 
     <div class="grid">
       <section class="card">
@@ -168,7 +168,7 @@ func ServeOpenAPI(w http.ResponseWriter, r *http.Request) {
 	spec := map[string]any{
 		"openapi": "3.0.3",
 		"info": map[string]any{
-			"title":   "Magpie Coordinator API",
+			"title":   "Aircloud Coordinator API",
 			"version": "0.1.0",
 		},
 		"servers": []map[string]any{{"url": "http://127.0.0.1:6060"}},

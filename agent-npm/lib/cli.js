@@ -7,7 +7,11 @@ const https = require("https");
 const os = require("os");
 const path = require("path");
 
-const APP_HOME = path.resolve(process.env.MAGPIE_HOME || path.join(os.homedir(), ".magpie-agent"));
+const APP_HOME = path.resolve(
+  process.env.AIRCLOUD_HOME ||
+    process.env.MAGPIE_HOME ||
+    path.join(os.homedir(), ".aircloud-agent")
+);
 const DIRS = {
   bin: path.join(APP_HOME, "bin"),
   logs: path.join(APP_HOME, "logs"),
@@ -72,13 +76,13 @@ async function main() {
 }
 
 function printHelp() {
-  console.log(`magpie-agent
+  console.log(`aircloud-agent
 
 Usage:
-  magpie-agent install [options]
-  magpie-agent start
-  magpie-agent stop
-  magpie-agent status
+  aircloud-agent install [options]
+  aircloud-agent start
+  aircloud-agent stop
+  aircloud-agent status
 
 Install options:
   --manifest-url <url-or-path>        VM asset manifest URL/path
@@ -126,7 +130,9 @@ async function cmdInstall(flags) {
   ensureDirs();
   const pkgDefaults = loadPackageDefaults();
   const cfg = { ...defaults(), ...readConfig() };
-  const targetArch = normalizeTargetArch(stringFlag(flags, "arch", process.env.MAGPIE_ARCH || process.arch));
+  const targetArch = normalizeTargetArch(
+    stringFlag(flags, "arch", process.env.AIRCLOUD_ARCH || process.env.MAGPIE_ARCH || process.arch)
+  );
   const archDefaults = currentArchDefaults(pkgDefaults, targetArch);
 
   cfg.coordinatorApiUrl = stringFlag(flags, "coordinator-api-url", nonEmpty(pkgDefaults.coordinatorApiUrl, cfg.coordinatorApiUrl));
@@ -138,16 +144,30 @@ async function cmdInstall(flags) {
   cfg.maxConcurrentJobs = intFlag(flags, "concurrency", cfg.maxConcurrentJobs);
   cfg.heartbeatSeconds = intFlag(flags, "heartbeat-seconds", cfg.heartbeatSeconds);
 
-  const vmManagerURL = stringFlag(flags, "vm-manager-url", nonEmpty(process.env.MAGPIE_VM_MANAGER_URL, archDefaults.vmManagerUrl));
-  const agentUiURL = stringFlag(flags, "agent-ui-url", nonEmpty(process.env.MAGPIE_AGENT_UI_URL, archDefaults.agentUiUrl));
-  const manifestInput = stringFlag(flags, "manifest-url", nonEmpty(process.env.MAGPIE_ASSETS_MANIFEST_URL, archDefaults.manifestUrl));
-  const devRoot = resolveDevRoot(stringFlag(flags, "dev-root", process.env.MAGPIE_DEV_ROOT || ""));
+  const vmManagerURL = stringFlag(
+    flags,
+    "vm-manager-url",
+    nonEmpty(process.env.AIRCLOUD_VM_MANAGER_URL || process.env.MAGPIE_VM_MANAGER_URL, archDefaults.vmManagerUrl)
+  );
+  const agentUiURL = stringFlag(
+    flags,
+    "agent-ui-url",
+    nonEmpty(process.env.AIRCLOUD_AGENT_UI_URL || process.env.MAGPIE_AGENT_UI_URL, archDefaults.agentUiUrl)
+  );
+  const manifestInput = stringFlag(
+    flags,
+    "manifest-url",
+    nonEmpty(process.env.AIRCLOUD_ASSETS_MANIFEST_URL || process.env.MAGPIE_ASSETS_MANIFEST_URL, archDefaults.manifestUrl)
+  );
+  const devRoot = resolveDevRoot(
+    stringFlag(flags, "dev-root", process.env.AIRCLOUD_DEV_ROOT || process.env.MAGPIE_DEV_ROOT || "")
+  );
 
   if (vmManagerURL) {
     await downloadToFile(vmManagerURL, cfg.vmManagerBin, 0o755);
   } else {
     if (!devRoot) {
-      throw new Error("missing --vm-manager-url (or set MAGPIE_VM_MANAGER_URL).");
+      throw new Error("missing --vm-manager-url (or set AIRCLOUD_VM_MANAGER_URL).");
     }
     installVmManagerFromDevRoot(devRoot, cfg.vmManagerBin);
   }
@@ -156,7 +176,7 @@ async function cmdInstall(flags) {
     await downloadToFile(agentUiURL, cfg.agentUIBin, 0o755);
   } else {
     if (!devRoot) {
-      throw new Error("missing --agent-ui-url (or set MAGPIE_AGENT_UI_URL).");
+      throw new Error("missing --agent-ui-url (or set AIRCLOUD_AGENT_UI_URL).");
     }
     installAgentUiFromDevRoot(devRoot, cfg.agentUIBin);
   }
@@ -165,7 +185,7 @@ async function cmdInstall(flags) {
     cfg.assetsManifestUrl = normalizeManifestInput(manifestInput);
   } else {
     if (!devRoot) {
-      throw new Error("missing --manifest-url (or set MAGPIE_ASSETS_MANIFEST_URL).");
+      throw new Error("missing --manifest-url (or set AIRCLOUD_ASSETS_MANIFEST_URL).");
     }
     const prepared = prepareAssetsFromDevRoot(devRoot, cfg.assetsVersion || "");
     cfg.assetsManifestUrl = prepared.manifestPath;
@@ -184,7 +204,7 @@ async function cmdInstall(flags) {
   console.log(`asset manifest: ${cfg.assetsManifestUrl}`);
   console.log("");
   console.log("next:");
-  console.log("  magpie-agent start");
+  console.log("  aircloud-agent start");
 }
 
 function loadPackageDefaults() {
@@ -246,13 +266,13 @@ async function cmdStart() {
   ensureDirs();
   const cfg = { ...defaults(), ...readConfig() };
   if (!cfg.assetsManifestUrl) {
-    throw new Error(`missing assetsManifestUrl in ${CONFIG_PATH}. Run: magpie-agent install`);
+    throw new Error(`missing assetsManifestUrl in ${CONFIG_PATH}. Run: aircloud-agent install`);
   }
   if (!isExecutable(cfg.vmManagerBin)) {
-    throw new Error(`vm manager binary missing: ${cfg.vmManagerBin}. Run: magpie-agent install`);
+    throw new Error(`vm manager binary missing: ${cfg.vmManagerBin}. Run: aircloud-agent install`);
   }
   if (!isExecutable(cfg.agentUIBin)) {
-    throw new Error(`agent ui binary missing: ${cfg.agentUIBin}. Run: magpie-agent install`);
+    throw new Error(`agent ui binary missing: ${cfg.agentUIBin}. Run: aircloud-agent install`);
   }
 
   startProcess({
@@ -275,7 +295,7 @@ async function cmdStart() {
     },
   });
 
-  console.log("magpie agent started");
+  console.log("aircloud Mac agent started");
   console.log(`provider ui: http://127.0.0.1:${cfg.uiPort}/`);
   console.log(`socket path: ${cfg.socketPath}`);
   console.log(`logs: ${DIRS.logs}`);

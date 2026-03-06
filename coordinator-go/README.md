@@ -1,6 +1,6 @@
 # coordinator-go
 
-Go coordinator for DCN.
+Go coordinator for Aircloud.
 
 ## Run
 
@@ -105,7 +105,7 @@ Includes:
 
 - Requester wallet login flow (MetaMask/Coinbase Wallet, Base networks).
 
-Provider UI is separate now (node side):
+Mac agent UI is separate now (provider side):
 
 - `cd node-agent-go && go run ./cmd/dcn-agent-ui`
 - Open `http://127.0.0.1:7071/`

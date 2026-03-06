@@ -7,7 +7,7 @@ const dashboardHTML = `<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Magpie Coordinator</title>
+  <title>Aircloud Coordinator</title>
   <style>
     @import url("https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap");
 
@@ -275,20 +275,20 @@ const dashboardHTML = `<!doctype html>
   <div class="app">
     <div class="top">
       <div class="brand">
-        <h1>Magpie</h1>
-        <p>Coordinator</p>
+        <h1>Aircloud</h1>
+        <p>Coordinator: central control plane for requesters and provider Macs.</p>
       </div>
       <div class="top-links">
         <a href="/docs" target="_blank">Docs</a>
         <a href="/openapi.json" target="_blank">OpenAPI</a>
-        <a href="http://127.0.0.1:7071/" target="_blank">Agent UI</a>
+        <a href="http://127.0.0.1:7071/" target="_blank">Mac Agent UI</a>
       </div>
     </div>
 
     <div class="layout">
       <section class="card pad">
         <h2 class="title">Requester Login</h2>
-        <div class="sub">Connect wallet. Get a short API-style key. Submit jobs.</div>
+        <div class="sub">This page belongs to the coordinator. Requesters authenticate here, submit jobs here, and inspect global capacity here.</div>
 
         <div class="row3">
           <div>
@@ -342,8 +342,8 @@ const dashboardHTML = `<!doctype html>
             <span>CLI</span>
             <button id="copyCmdBtn" class="ghost" type="button">Copy Command</button>
           </div>
-          <pre id="cliExample">MAGPIE_TOKEN=&lt;token&gt;
-node dist/cli.js run --cmd "echo hello" --api-url http://127.0.0.1:6060 --auth-token $MAGPIE_TOKEN</pre>
+          <pre id="cliExample">AIRCLOUD_TOKEN=&lt;token&gt;
+node dist/cli.js run --cmd "echo hello" --api-url http://127.0.0.1:6060 --auth-token $AIRCLOUD_TOKEN</pre>
         </div>
       </section>
 
@@ -437,8 +437,8 @@ node dist/cli.js run --cmd "echo hello" --api-url http://127.0.0.1:6060 --auth-t
 
     function updateCLIExample() {
       const base = apiBase();
-      $("cliExample").textContent = "MAGPIE_TOKEN=<token>\n" +
-        "node dist/cli.js run --cmd \"echo hello\" --api-url " + base + " --auth-token $MAGPIE_TOKEN";
+      $("cliExample").textContent = "AIRCLOUD_TOKEN=<token>\n" +
+        "node dist/cli.js run --cmd \"echo hello\" --api-url " + base + " --auth-token $AIRCLOUD_TOKEN";
     }
 
     function getProvider() {
@@ -535,7 +535,7 @@ node dist/cli.js run --cmd "echo hello" --api-url http://127.0.0.1:6060 --auth-t
 
         const verify = await verifyRes.json();
         bearer = verify.access_token || "";
-        localStorage.setItem("magpie_requester_token", bearer);
+        localStorage.setItem("aircloud_requester_token", bearer);
 
         $("walletAddress").value = verify.address || address;
         $("tokenTtl").value = String(verify.expires_in || "");
@@ -621,8 +621,9 @@ node dist/cli.js run --cmd "echo hello" --api-url http://127.0.0.1:6060 --auth-t
       }
     }
 
-    const savedToken = localStorage.getItem("magpie_requester_token") || "";
+    const savedToken = localStorage.getItem("aircloud_requester_token") || localStorage.getItem("magpie_requester_token") || "";
     if (savedToken && savedToken.startsWith("eyJ")) {
+      localStorage.removeItem("aircloud_requester_token");
       localStorage.removeItem("magpie_requester_token");
       status("Legacy token found. Reconnect once to get short key.");
     } else if (savedToken) {

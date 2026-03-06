@@ -1,7 +1,7 @@
 services:
   redis:
     image: redis:7-alpine
-    container_name: magpie-redis
+    container_name: aircloud-redis
     ports:
       - "6379:6379"
     command: ["redis-server", "--appendonly", "yes"]
@@ -13,7 +13,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: magpie-coordinator
+    container_name: aircloud-coordinator
     ports:
       - "6060:6060"
     environment:

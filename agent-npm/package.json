@@ -1,9 +1,9 @@
 {
-  "name": "@magpie/agent",
+  "name": "@aircloud/agent",
   "version": "0.1.0",
-  "description": "Magpie provider agent installer and launcher for macOS.",
+  "description": "Aircloud Mac agent installer and launcher for macOS.",
   "bin": {
-    "magpie-agent": "bin/magpie-agent.js"
+    "aircloud-agent": "bin/aircloud-agent.js"
   },
   "type": "commonjs",
   "files": [

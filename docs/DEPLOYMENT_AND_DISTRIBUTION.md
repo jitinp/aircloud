@@ -1,4 +1,4 @@
-# Magpie Deployment And Distribution
+# Aircloud Deployment And Distribution
 
 This doc answers:
 
@@ -17,10 +17,10 @@ Implemented now:
 - Redis-backed node liveness/capacity snapshots
 - Provider agent UI (`node-agent-go/cmd/dcn-agent-ui`)
 - Distributable npm package scaffold (`agent-npm`) with:
-  - `magpie-agent install`
-  - `magpie-agent start`
-  - `magpie-agent stop`
-  - `magpie-agent status`
+  - `aircloud-agent install`
+  - `aircloud-agent start`
+  - `aircloud-agent stop`
+  - `aircloud-agent status`
 
 Not fully implemented yet:
 
@@ -87,17 +87,17 @@ Short answer: not globally published yet.
 
 What exists now:
 
-- Local package tarball: `agent-npm/magpie-agent-0.1.0.tgz`
+- Local package tarball: `agent-npm/aircloud-agent-0.1.0.tgz`
 - Installer/launcher logic is implemented and working in repo.
 
 What "deployed" means for users:
 
-1. Publish `@magpie/agent` to npm (or host private registry tarball)
+1. Publish `@aircloud/agent` to npm (or host private registry tarball)
 2. Host prebuilt binaries on CDN:
    - `DCNVMManager` (darwin arm64 + amd64)
    - `dcn-agent-ui` (darwin arm64 + amd64)
 3. Host VM assets manifest + files (`vmlinuz`, `initramfs`, `base-disk.raw`)
-4. Pass URLs into `magpie-agent install ...`
+4. Pass URLs into `aircloud-agent install ...`
 
 ## 4) Will It Work Out Of The Box For Any Mac User?
 
@@ -146,15 +146,15 @@ Strongly recommended:
 5. Provider install command:
 
 ```bash
-npm i -g @magpie/agent
-magpie-agent install \
+  npm i -g @aircloud/agent
+  aircloud-agent install \
   --vm-manager-url https://cdn.example.com/DCNVMManager-darwin-arm64 \
   --agent-ui-url https://cdn.example.com/dcn-agent-ui-darwin-arm64 \
   --manifest-url https://cdn.example.com/vm-assets-manifest.json \
   --assets-version alpine-3.23.3-aarch64-v1 \
   --coordinator-api-url https://coordinator.example.com \
   --coordinator-ws-url wss://coordinator.example.com/ws/node
-magpie-agent start
+  aircloud-agent start
 ```
 
 ## 7) Cloudflare R2 Credentials You Need
@@ -177,7 +177,7 @@ Bootstrap bucket using API token:
 ```bash
 CF_API_TOKEN=... \
 CF_ACCOUNT_ID=... \
-./scripts/cloudflare_r2_bootstrap.sh --bucket magpie-assets
+./scripts/cloudflare_r2_bootstrap.sh --bucket aircloud-assets
 ```
 
 Build + upload release artifacts to R2 and stamp npm defaults:
@@ -185,7 +185,7 @@ Build + upload release artifacts to R2 and stamp npm defaults:
 ```bash
 RELEASE_VERSION=v0.1.0 \
 CF_ACCOUNT_ID=... \
-R2_BUCKET=magpie-assets \
+R2_BUCKET=aircloud-assets \
 R2_ACCESS_KEY_ID=... \
 R2_SECRET_ACCESS_KEY=... \
 PUBLIC_BASE_URL=https://<your-public-r2-or-cdn-domain> \

@@ -58,7 +58,7 @@ func (s *WalletAuthService) CreateChallenge(address string, chainID int, stateme
 		chainID = 1
 	}
 	if statement == "" {
-		statement = "Sign in to Magpie Compute."
+		statement = "Sign in to Aircloud."
 	}
 
 	nonce, err := randomNonce(16)
