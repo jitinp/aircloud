@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "default_version": "alpine-3.23.3-aarch64-v1",
+  "versions": {
+    "alpine-3.23.3-aarch64-v1": {
+      "kernel": {
+        "url": "https://cdn.example.com/dcn/vm/alpine-3.23.3-aarch64-v1/vmlinuz-virt",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "filename": "vmlinuz-virt"
+      },
+      "initrd": {
+        "url": "https://cdn.example.com/dcn/vm/alpine-3.23.3-aarch64-v1/initramfs-virt",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "filename": "initramfs-virt"
+      },
+      "base_disk": {
+        "url": "https://cdn.example.com/dcn/vm/alpine-3.23.3-aarch64-v1/alpine-rootfs.raw",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "filename": "alpine-rootfs.raw"
+      },
+      "kernel_cmdline": "console=hvc0 root=/dev/vda rw"
+    }
+  }
+}

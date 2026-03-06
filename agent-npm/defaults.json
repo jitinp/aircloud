@@ -1,0 +1,16 @@
+{
+  "coordinatorApiUrl": "http://127.0.0.1:6060",
+  "coordinatorWsUrl": "ws://127.0.0.1:6060/ws/node",
+  "arm64": {
+    "vmManagerUrl": "https://pub-831f363a44eb4cf299eee5aa994176a5.r2.dev/releases/v0.1.0/bin/DCNVMManager-darwin-arm64",
+    "agentUiUrl": "https://pub-831f363a44eb4cf299eee5aa994176a5.r2.dev/releases/v0.1.0/bin/dcn-agent-ui-darwin-arm64",
+    "manifestUrl": "https://pub-831f363a44eb4cf299eee5aa994176a5.r2.dev/releases/v0.1.0/vm-assets/arm64/vm-assets-manifest.json",
+    "assetsVersion": "local-aarch64-v1"
+  },
+  "amd64": {
+    "vmManagerUrl": "",
+    "agentUiUrl": "",
+    "manifestUrl": "",
+    "assetsVersion": ""
+  }
+}

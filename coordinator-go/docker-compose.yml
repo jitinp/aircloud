@@ -1,0 +1,39 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: magpie-redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
+  coordinator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: magpie-coordinator
+    ports:
+      - "6060:6060"
+    environment:
+      PORT: "6060"
+      REDIS_URL: "redis://redis:6379/0"
+      SQLITE_PATH: "/data/coordinator.db"
+      REQUESTER_API_KEY: "change-me-dev-api-key"
+      REQUESTER_JWT_SECRET: "change-me-requester-jwt-secret"
+      AUTH_CHALLENGE_TTL_SECONDS: "300"
+      AUTH_TOKEN_TTL_SECONDS: "86400"
+      WALLET_AUTH_DOMAIN: "localhost"
+      WALLET_AUTH_URI: "http://127.0.0.1:6060"
+      HEARTBEAT_SECONDS: "10"
+      NODE_JWT_SECRET: ""
+    depends_on:
+      - redis
+    volumes:
+      - coordinator-data:/data
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  coordinator-data:

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "default_version": "local-aarch64-v1",
+  "versions": {
+    "local-aarch64-v1": {
+      "kernel": {
+        "url": "linux-arm64-debian",
+        "sha256": "98fa1451a383531e4dae556a1c5769a5dcbc10e3d57acb95f9019cf9dfecf01d",
+        "filename": "linux-arm64-debian"
+      },
+      "initrd": {
+        "url": "initramfs-virt.dcn",
+        "sha256": "94813fccf0915d74c730e3cb5edeb7e56bfba84e9272cbaef1e8ba856b474137",
+        "filename": "initramfs-virt.dcn"
+      },
+      "base_disk": {
+        "url": "base-disk.raw",
+        "sha256": "3b6a07d0d404fab4e23b6d34bc6696a6a312dd92821332385e5af7c01c421351",
+        "filename": "base-disk.raw"
+      },
+      "kernel_cmdline": "console=hvc0 root=/dev/ram0 rw rdinit=/dcn-guest-runner"
+    }
+  }
+}

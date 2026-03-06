@@ -1,0 +1,19 @@
+{
+  "name": "@magpie/agent",
+  "version": "0.1.0",
+  "description": "Magpie provider agent installer and launcher for macOS.",
+  "bin": {
+    "magpie-agent": "bin/magpie-agent.js"
+  },
+  "type": "commonjs",
+  "files": [
+    "bin",
+    "lib",
+    "defaults.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

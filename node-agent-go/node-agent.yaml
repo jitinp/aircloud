@@ -1,0 +1,8 @@
+coordinator_url: ws://localhost:3000/ws/node
+node_id: node-local-1
+api_jwt: dev-node-jwt
+swift_socket_path: /tmp/dcn-agent.sock
+max_cpu_cores: 4
+max_memory_gb: 8
+max_concurrent_jobs: 2
+heartbeat_seconds: 10

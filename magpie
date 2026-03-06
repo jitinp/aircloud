@@ -1,0 +1,602 @@
+#!/usr/bin/env node
+
+const crypto = require("crypto");
+const childProcess = require("child_process");
+const fs = require("fs");
+const net = require("net");
+const os = require("os");
+const path = require("path");
+
+const WORKSPACE_TTL_MS = 10 * 60 * 1000;
+const ENCRYPTION_MAGIC = Buffer.from("MGP1");
+const ROOT_DIR = path.dirname(fs.realpathSync(__filename));
+const DEFAULT_ASSET_VERSION = "local-aarch64-v1";
+const DEFAULT_MANIFEST_PATH = path.join(
+  ROOT_DIR,
+  "vm-assets",
+  DEFAULT_ASSET_VERSION,
+  "vm-assets-manifest.json"
+);
+const DEFAULT_CACHE_DIR = path.join(ROOT_DIR, "vm-cache");
+
+async function main() {
+  try {
+    const args = process.argv.slice(2);
+    if (args.length === 0 || args[0] === "-h" || args[0] === "--help") {
+      printUsage();
+      return;
+    }
+
+    const command = args[0];
+    if (command !== "run") {
+      throw new Error(`unknown command: ${command}`);
+    }
+
+    const runArgs = parseRunArgs(args.slice(1));
+    const daemon = await startManagedDaemon();
+    const socketPath = daemon.socketPath;
+    const vmID = `magpie-${crypto.randomUUID()}`;
+    const reqIDPrefix = `magpie-${Date.now()}`;
+    try {
+      await callSocket(socketPath, {
+        action: "create_vm",
+        request_id: `${reqIDPrefix}-create`,
+        vm_id: vmID,
+        cpu_cores: runArgs.cpuCores,
+        memory_mb: runArgs.memoryMB,
+      });
+
+      let runResp;
+      try {
+        if (runArgs.workspace) {
+          runResp = await runWithWorkspace(socketPath, vmID, reqIDPrefix, runArgs);
+        } else {
+          runResp = await callSocket(socketPath, {
+            action: "run_job",
+            request_id: `${reqIDPrefix}-run`,
+            vm_id: vmID,
+            cmd: runArgs.userCommand,
+            max_duration_seconds: runArgs.maxDurationSeconds,
+            env: {},
+          });
+        }
+      } finally {
+        try {
+          await callSocket(socketPath, {
+            action: "destroy_vm",
+            request_id: `${reqIDPrefix}-destroy`,
+            vm_id: vmID,
+          });
+        } catch (_) {
+          // best effort
+        }
+      }
+      printRunResult(runResp);
+    } finally {
+      await daemon.stop();
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+}
+
+function printUsage() {
+  console.log(`magpie run [options] <command>
+
+Examples:
+  magpie run 'echo hello'
+  magpie run -w workspace_1 'echo hello > test.txt'
+  magpie run -w workspace_1 'cat test.txt'
+
+Options:
+  -w, --workspace <name>       Reusable encrypted workspace (TTL 10m)
+  --max-duration <seconds>     Job timeout (default 60)
+  --cpu <cores>                CPU cores for VM (default 1)
+  --memory-mb <mb>             Memory MB for VM (default 512)
+`);
+}
+
+function parseRunArgs(args) {
+  let workspace = "";
+  let maxDurationSeconds = Number(process.env.MAGPIE_MAX_DURATION_SECONDS || "60");
+  let cpuCores = Number(process.env.MAGPIE_CPU_CORES || "1");
+  let memoryMB = Number(process.env.MAGPIE_MEMORY_MB || "512");
+  const commandParts = [];
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "-w" || arg === "--workspace") {
+      workspace = args[i + 1] || "";
+      i++;
+      continue;
+    }
+    if (arg === "--max-duration") {
+      maxDurationSeconds = Number(args[i + 1] || "60");
+      i++;
+      continue;
+    }
+    if (arg === "--cpu") {
+      cpuCores = Number(args[i + 1] || "1");
+      i++;
+      continue;
+    }
+    if (arg === "--memory-mb") {
+      memoryMB = Number(args[i + 1] || "512");
+      i++;
+      continue;
+    }
+    commandParts.push(arg);
+  }
+
+  const userCommand = commandParts.join(" ").trim();
+  if (!userCommand) {
+    throw new Error("missing command. usage: magpie run 'echo hello'");
+  }
+  if (!Number.isFinite(maxDurationSeconds) || maxDurationSeconds <= 0) {
+    throw new Error("--max-duration must be > 0");
+  }
+  if (!Number.isFinite(cpuCores) || cpuCores <= 0) {
+    throw new Error("--cpu must be > 0");
+  }
+  if (!Number.isFinite(memoryMB) || memoryMB < 256) {
+    throw new Error("--memory-mb must be >= 256");
+  }
+  if (workspace && !/^[A-Za-z0-9._-]+$/.test(workspace)) {
+    throw new Error("workspace name must match [A-Za-z0-9._-]+");
+  }
+
+  return {
+    workspace,
+    maxDurationSeconds: Math.floor(maxDurationSeconds),
+    cpuCores: Math.floor(cpuCores),
+    memoryMB: Math.floor(memoryMB),
+    userCommand,
+  };
+}
+
+async function isSocketResponsive(socketPath) {
+  return new Promise((resolve) => {
+    const socket = net.createConnection(socketPath);
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(800, () => finish(false));
+    socket.on("connect", () => finish(true));
+    socket.on("error", () => finish(false));
+  });
+}
+
+async function waitForSocket(socketPath, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await isSocketResponsive(socketPath)) {
+      return true;
+    }
+    await sleep(250);
+  }
+  return false;
+}
+
+async function startManagedDaemon() {
+  if (!fs.existsSync(DEFAULT_MANIFEST_PATH)) {
+    throw new Error(
+      `default manifest missing at ${DEFAULT_MANIFEST_PATH}. Run ./scripts/prepare_local_vm_assets.sh first.`
+    );
+  }
+
+  const stamp = `${Date.now()}-${process.pid}-${Math.random().toString(16).slice(2, 8)}`;
+  const socketPath = path.join(ROOT_DIR, ".tmp", `dcn-agent-${stamp}.sock`);
+  ensureDir(path.dirname(socketPath), 0o700);
+  ensureDir(DEFAULT_CACHE_DIR, 0o700);
+
+  const signScript = path.join(ROOT_DIR, "scripts", "sign_vm_manager_local.sh");
+  if (fs.existsSync(signScript)) {
+    childProcess.spawnSync(signScript, { stdio: "ignore" });
+  }
+
+  const daemonScript = path.join(ROOT_DIR, "scripts", "vm_daemon_up.sh");
+  if (!fs.existsSync(daemonScript)) {
+    throw new Error(`missing daemon launcher script: ${daemonScript}`);
+  }
+
+  const logPath = path.join(ROOT_DIR, ".tmp", `magpie-daemon-${stamp}.log`);
+  const logFD = fs.openSync(logPath, "a");
+
+  const child = childProcess.spawn(
+    daemonScript,
+    [
+      "--socket-path",
+      socketPath,
+      "--assets-manifest-url",
+      DEFAULT_MANIFEST_PATH,
+      "--assets-version",
+      DEFAULT_ASSET_VERSION,
+      "--assets-dir",
+      DEFAULT_CACHE_DIR,
+      "--vm-network-mode",
+      "none",
+    ],
+    { cwd: ROOT_DIR, detached: false, stdio: ["ignore", logFD, logFD] }
+  );
+  if (!(await waitForSocket(socketPath, 20_000))) {
+    try {
+      child.kill("SIGTERM");
+    } catch (_) {
+      // ignore
+    }
+    throw new Error(`unable to start local VM daemon at ${socketPath} (see ${logPath})`);
+  }
+
+  return {
+    socketPath,
+    async stop() {
+      try {
+        child.kill("SIGTERM");
+      } catch (_) {
+        // ignore
+      }
+      await sleep(200);
+      try {
+        fs.unlinkSync(socketPath);
+      } catch (_) {
+        // ignore
+      }
+    },
+  };
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runWithWorkspace(socketPath, vmID, reqIDPrefix, runArgs) {
+  purgeExpiredWorkspaces();
+
+  const ws = loadWorkspace(runArgs.workspace);
+  const commandB64 = Buffer.from(runArgs.userCommand, "utf8").toString("base64");
+  const wrapperCmd = buildWorkspaceWrapperCommand();
+  const env = {
+    MAGPIE_USER_CMD_B64: commandB64,
+  };
+  if (ws.archiveTarB64) {
+    env.MAGPIE_WS_B64 = ws.archiveTarB64;
+  }
+
+  const runResp = await callSocket(socketPath, {
+    action: "run_job",
+    request_id: `${reqIDPrefix}-run`,
+    vm_id: vmID,
+    cmd: wrapperCmd,
+    max_duration_seconds: runArgs.maxDurationSeconds,
+    env,
+  });
+
+  if (runResp.ok) {
+    persistWorkspaceFromResult(runArgs.workspace, runResp);
+  }
+  return runResp;
+}
+
+function buildWorkspaceWrapperCommand() {
+  return `
+set -e
+BB="/bin/busybox"
+if [ ! -x "$BB" ]; then
+  BB="$(command -v busybox || true)"
+fi
+if [ -z "$BB" ]; then
+  echo "busybox not found" >&2
+  exit 127
+fi
+WS="/workspace"
+"$BB" mkdir -p "$WS" /output
+TMPDIR="$WS/.magpie-tmp"
+"$BB" mkdir -p "$TMPDIR"
+BIN="$WS/.magpie-bin"
+"$BB" mkdir -p "$BIN"
+for app in sh cat ls mkdir rm mv cp tar base64 chmod gzip gunzip; do
+  "$BB" ln -sf "$BB" "$BIN/$app"
+done
+export PATH="$BIN:$PATH"
+if [ -n "\${MAGPIE_WS_B64:-}" ]; then
+  printf '%s' "$MAGPIE_WS_B64" | "$BB" base64 -d >"$TMPDIR/magpie-workspace.tgz"
+  "$BB" tar -xzf "$TMPDIR/magpie-workspace.tgz" -C "$WS" || true
+fi
+printf '%s' "$MAGPIE_USER_CMD_B64" | "$BB" base64 -d >"$TMPDIR/magpie-user.sh"
+"$BB" chmod +x "$TMPDIR/magpie-user.sh"
+cd "$WS"
+set +e
+/bin/sh "$TMPDIR/magpie-user.sh"
+MAGPIE_STATUS=$?
+set -e
+"$BB" tar -czf /output/magpie-workspace.tgz -C "$WS" . || true
+"$BB" rm -rf "$TMPDIR" "$BIN"
+exit "$MAGPIE_STATUS"
+`.trim();
+}
+
+function printRunResult(response) {
+  if (!response || typeof response !== "object") {
+    throw new Error("invalid run response");
+  }
+  if (!response.ok) {
+    throw new Error(response.error || "run failed");
+  }
+  const data = response.data || {};
+  const stdout = data.stdout || "";
+  const stderr = data.stderr || "";
+  const exitCode = Number(data.exit_code || "1");
+  const timedOut = String(data.timed_out || "false") === "true";
+
+  if (stdout) {
+    process.stdout.write(stdout);
+    if (!stdout.endsWith("\n")) {
+      process.stdout.write("\n");
+    }
+  }
+  if (stderr) {
+    process.stderr.write(stderr);
+    if (!stderr.endsWith("\n")) {
+      process.stderr.write("\n");
+    }
+  }
+
+  if (timedOut) {
+    process.exit(124);
+  }
+  process.exit(exitCode);
+}
+
+function magpieRoot() {
+  const dir = path.join(os.homedir(), ".magpie");
+  ensureDir(dir, 0o700);
+  return dir;
+}
+
+function workspaceDir() {
+  const dir = path.join(magpieRoot(), "workspaces");
+  ensureDir(dir, 0o700);
+  return dir;
+}
+
+function workspaceMetaPath(name) {
+  return path.join(workspaceDir(), `${name}.json`);
+}
+
+function workspaceBlobPath(name) {
+  return path.join(workspaceDir(), `${name}.enc`);
+}
+
+function workspaceKeyStorePath() {
+  return path.join(magpieRoot(), "workspace-keys.json");
+}
+
+function ensureDir(dir, mode) {
+  fs.mkdirSync(dir, { recursive: true, mode });
+  try {
+    fs.chmodSync(dir, mode);
+  } catch (_) {
+    // ignore
+  }
+}
+
+function loadKeyStore() {
+  const p = workspaceKeyStorePath();
+  if (!fs.existsSync(p)) {
+    return {};
+  }
+  try {
+    return JSON.parse(fs.readFileSync(p, "utf8"));
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveKeyStore(keys) {
+  const p = workspaceKeyStorePath();
+  fs.writeFileSync(p, JSON.stringify(keys, null, 2), { mode: 0o600 });
+  try {
+    fs.chmodSync(p, 0o600);
+  } catch (_) {
+    // ignore
+  }
+}
+
+function getWorkspaceKey(name) {
+  const keys = loadKeyStore();
+  if (!keys[name]) {
+    keys[name] = crypto.randomBytes(32).toString("base64");
+    saveKeyStore(keys);
+  }
+  return Buffer.from(keys[name], "base64");
+}
+
+function removeWorkspaceKey(name) {
+  const keys = loadKeyStore();
+  if (keys[name]) {
+    delete keys[name];
+    saveKeyStore(keys);
+  }
+}
+
+function loadWorkspace(name) {
+  const metaPath = workspaceMetaPath(name);
+  const blobPath = workspaceBlobPath(name);
+
+  if (!fs.existsSync(metaPath) || !fs.existsSync(blobPath)) {
+    return { archiveTarB64: "" };
+  }
+
+  const meta = readJSON(metaPath);
+  const expiresAt = Number(meta.expires_at || 0);
+  if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
+    deleteWorkspace(name);
+    return { archiveTarB64: "" };
+  }
+
+  const key = getWorkspaceKey(name);
+  const encrypted = fs.readFileSync(blobPath);
+  const plaintext = decryptBlob(key, encrypted);
+  return { archiveTarB64: plaintext.toString("base64") };
+}
+
+function persistWorkspaceFromResult(name, runResp) {
+  const resultDir = runResp?.data?.result_dir;
+  if (!resultDir || typeof resultDir !== "string") {
+    return;
+  }
+
+  const tarPath = path.join(resultDir, "output", "magpie-workspace.tgz");
+  if (!fs.existsSync(tarPath)) {
+    return;
+  }
+
+  const tarData = fs.readFileSync(tarPath);
+  const key = getWorkspaceKey(name);
+  const encrypted = encryptBlob(key, tarData);
+  fs.writeFileSync(workspaceBlobPath(name), encrypted, { mode: 0o600 });
+  try {
+    fs.chmodSync(workspaceBlobPath(name), 0o600);
+  } catch (_) {
+    // ignore
+  }
+
+  const now = Date.now();
+  const meta = {
+    workspace: name,
+    updated_at: now,
+    expires_at: now + WORKSPACE_TTL_MS,
+    cipher: "aes-256-gcm",
+  };
+  fs.writeFileSync(workspaceMetaPath(name), JSON.stringify(meta, null, 2), {
+    mode: 0o600,
+  });
+  try {
+    fs.chmodSync(workspaceMetaPath(name), 0o600);
+  } catch (_) {
+    // ignore
+  }
+}
+
+function purgeExpiredWorkspaces() {
+  const dir = workspaceDir();
+  const entries = fs.readdirSync(dir);
+  const now = Date.now();
+  for (const entry of entries) {
+    if (!entry.endsWith(".json")) {
+      continue;
+    }
+    const workspace = entry.slice(0, -5);
+    const meta = readJSON(path.join(dir, entry));
+    const expiresAt = Number(meta.expires_at || 0);
+    if (!Number.isFinite(expiresAt) || expiresAt < now) {
+      deleteWorkspace(workspace);
+    }
+  }
+}
+
+function deleteWorkspace(name) {
+  const paths = [workspaceMetaPath(name), workspaceBlobPath(name)];
+  for (const p of paths) {
+    try {
+      fs.unlinkSync(p);
+    } catch (_) {
+      // ignore
+    }
+  }
+  removeWorkspaceKey(name);
+}
+
+function readJSON(p) {
+  try {
+    return JSON.parse(fs.readFileSync(p, "utf8"));
+  } catch (_) {
+    return {};
+  }
+}
+
+function encryptBlob(key, plaintext) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([ENCRYPTION_MAGIC, iv, tag, ciphertext]);
+}
+
+function decryptBlob(key, data) {
+  if (!Buffer.isBuffer(data) || data.length < ENCRYPTION_MAGIC.length + 12 + 16) {
+    throw new Error("workspace blob is invalid");
+  }
+  const magic = data.subarray(0, ENCRYPTION_MAGIC.length);
+  if (!magic.equals(ENCRYPTION_MAGIC)) {
+    throw new Error("workspace blob magic mismatch");
+  }
+  const offset = ENCRYPTION_MAGIC.length;
+  const iv = data.subarray(offset, offset + 12);
+  const tag = data.subarray(offset + 12, offset + 28);
+  const ciphertext = data.subarray(offset + 28);
+
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+}
+
+function callSocket(socketPath, request) {
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection(socketPath);
+    let buffer = "";
+    let settled = false;
+
+    const settle = (fn, value) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      socket.destroy();
+      fn(value);
+    };
+
+    socket.setTimeout(120_000, () => {
+      settle(reject, new Error("socket request timed out"));
+    });
+
+    socket.on("connect", () => {
+      socket.write(JSON.stringify(request) + "\n");
+    });
+
+    socket.on("data", (chunk) => {
+      buffer += chunk.toString("utf8");
+      const newline = buffer.indexOf("\n");
+      if (newline === -1) {
+        return;
+      }
+      const line = buffer.slice(0, newline).trim();
+      if (!line) {
+        settle(reject, new Error("empty response from VM manager"));
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(line);
+      } catch (error) {
+        settle(
+          reject,
+          new Error(`invalid JSON response from VM manager: ${error.message}`)
+        );
+        return;
+      }
+      settle(resolve, parsed);
+    });
+
+    socket.on("error", (error) => {
+      settle(reject, new Error(`socket error: ${error.message}`));
+    });
+  });
+}
+
+main();

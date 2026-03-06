@@ -1,0 +1,16 @@
+#!/sbin/openrc-run
+
+name="dcn guest runner"
+description="Executes one job from serial and returns result envelope"
+command="/usr/local/bin/dcn-guest-runner"
+command_args="--device /dev/hvc0 --run-user dcn --shutdown"
+command_background="no"
+
+start_pre() {
+    if ! id -u dcn >/dev/null 2>&1; then
+        addgroup -S dcn >/dev/null 2>&1 || true
+        adduser -S -D -H -G dcn dcn >/dev/null 2>&1 || true
+    fi
+    mkdir -p /output
+    chown dcn:dcn /output >/dev/null 2>&1 || true
+}
