@@ -17,6 +17,8 @@ vm-manager-swift/.build
 guest-runner/bin
 vm-cache/
 agent-npm/.npm-cache/
+coordinator-ts/.npm-cache/
+sdk-ts/.npm-cache/
 node-agent-go/.gocache/
 node-agent-go/.gomodcache/
 coordinator-go/.gocache/
